@@ -1,0 +1,23 @@
+# Se corre UNA SOLA VEZ. Crea la llave de firma de la APK.
+# Antes, crea el secreto KS_PASS (una contraseña larga que guardes bien).
+name: 2 · Crear llave de firma (una sola vez)
+on: workflow_dispatch
+jobs:
+  llave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Crear la llave
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          test -n "$KS_PASS" || { echo "Falta el secreto KS_PASS"; exit 1; }
+          keytool -genkeypair -v -keystore hero.jks -alias hero -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Insumos HERO, O=HERO, C=VE"
+          base64 -w0 hero.jks > KEYSTORE_B64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llave-de-firma
+          path: KEYSTORE_B64.txt
+          retention-days: 1
