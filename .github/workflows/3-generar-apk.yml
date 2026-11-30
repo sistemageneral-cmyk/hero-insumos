@@ -1,0 +1,52 @@
+# Genera la APK de Android. Al terminar, se descarga en "Artifacts" del resumen.
+name: 3 · Generar APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Instalar Capacitor
+        run: npm install
+      - name: Apuntar la app a la dirección de Firebase
+        run: |
+          node -e '
+            const f = "capacitor.config.json", c = require("./" + f);
+            c.server.url = "https://${{ vars.FIREBASE_PROJECT_ID }}.web.app";
+            require("fs").writeFileSync(f, JSON.stringify(c, null, 2));
+          '
+      - name: Crear el proyecto Android
+        run: npx cap add android
+      - name: Íconos y pantalla de inicio
+        run: npx capacitor-assets generate --android --iconBackgroundColor "#0B0B0D" --iconBackgroundColorDark "#0B0B0D" --splashBackgroundColor "#0B0B0D" --splashBackgroundColorDark "#0B0B0D"
+      - name: Conectar con Firebase (notificaciones)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GS" > android/app/google-services.json
+      - name: Sincronizar
+        run: npx cap sync android
+      - name: Número de versión
+        run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+      - name: Compilar y firmar
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        working-directory: android
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hero.jks"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/hero.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias=hero \
+            -Pandroid.injected.signing.key.password="$KS_PASS"
+          mkdir -p ../salida && cp app/build/outputs/apk/release/*.apk "../salida/InsumosHERO-1.0.${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InsumosHERO-APK
+          path: salida/*.apk
