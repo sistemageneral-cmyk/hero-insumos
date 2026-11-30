@@ -1,0 +1,48 @@
+rules_version = '2';
+// Reglas de seguridad de Insumos HERO.
+// Cada persona entra con su correo; Dirección le asigna rol y tienda en la app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function activo() {
+      return signed() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && me().rol in ['tienda', 'almacen', 'prep', 'compras', 'direccion'];
+    }
+    function rol() { return me().rol; }
+    function deposito() { return rol() in ['almacen', 'prep', 'compras', 'direccion']; }
+
+    // Usuarios: cada quien ve el suyo; solo Dirección asigna roles.
+    match /usuarios/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || (activo() && rol() == 'direccion'));
+      allow create: if signed() && request.auth.uid == uid && request.resource.data.rol == null;
+      allow update, delete: if activo() && rol() == 'direccion';
+    }
+    // Pedidos: la tienda ve y escribe solo los suyos; el depósito ve todos.
+    match /pedidos/{id} {
+      allow read: if activo() && (deposito() || resource == null || resource.data.tienda == me().tienda);
+      allow create, update: if activo() && (deposito() || request.resource.data.tienda == me().tienda);
+      allow delete: if activo() && rol() == 'direccion';
+    }
+    // Solicitudes a Compras: todos leen (la tienda ve la fecha estimada); el depósito escribe.
+    match /compras/{id} {
+      allow read: if activo();
+      allow write: if activo() && deposito();
+    }
+    // Catálogo de insumos: todos lo leen; Dirección y el jefe de almacén lo editan.
+    match /catalogo/{id} {
+      allow read: if activo();
+      allow write: if activo() && rol() in ['direccion', 'almacen'];
+    }
+    // Avisos dentro de la app.
+    match /notifs/{id} {
+      allow read: if activo() && (deposito() || resource.data.para == 'tienda:' + me().tienda);
+      allow create: if activo();
+    }
+    // Token del teléfono para las notificaciones push: cada quien el suyo.
+    match /tokens/{uid} {
+      allow read, write: if signed() && request.auth.uid == uid;
+    }
+    // alertas/ lo usa solo Apps Script (cuenta de servicio). Nadie más.
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "appId": "com.hero.insumos",
+  "appName": "Insumos HERO",
+  "webDir": "www",
+  "server": {
+    "url": "https://SE-CAMBIA-SOLO.web.app",
+    "androidScheme": "https",
+    "allowNavigation": ["*.web.app", "*.firebaseapp.com"]
+  },
+  "android": { "backgroundColor": "#0B0B0D" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#0B0B0D", "showSpinner": false },
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "hero-insumos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App de insumos HERO: tiendas, almacén, preparación, Compras y Dirección",
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/core": "6.2.4",
+    "@capacitor/push-notifications": "6.0.5",
+    "@capacitor/splash-screen": "6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.4",
+    "@capacitor/assets": "3.0.5"
+  }
+}
