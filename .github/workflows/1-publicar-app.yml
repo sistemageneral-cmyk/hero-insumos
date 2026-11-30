@@ -1,0 +1,35 @@
+# Publica la app (pantallas y reglas) en Firebase.
+# Corre solo cada vez que cambia algo en www/ o en las reglas, o a mano desde Actions.
+name: 1 · Publicar la app
+on:
+  push:
+    branches: [main]
+    paths: ['www/**', 'firestore.rules', 'firebase.json']
+  workflow_dispatch:
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Escribir la configuración (config.js) desde las variables del repositorio
+        env:
+          WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+          SCRIPT_URL: ${{ vars.SCRIPT_URL }}
+        run: |
+          node -e '
+            const cfg = process.env.WEB_CONFIG.replace(/^[^{]*/, "").replace(/;?\s*$/, "");
+            const fb = Function("return (" + cfg + ")")();
+            const out = "window.HERO_CONFIG = " + JSON.stringify({ firebase: fb, scriptUrl: process.env.SCRIPT_URL, version: "1.0.0" }, null, 2) + ";\n";
+            require("fs").writeFileSync("www/config.js", out);
+            console.log("config.js listo para el proyecto", fb.projectId);
+          '
+      - name: Publicar en Firebase Hosting y subir las reglas
+        env:
+          SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@14.27.0 deploy --only hosting,firestore:rules --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+          echo "App publicada en https://${{ vars.FIREBASE_PROJECT_ID }}.web.app"
